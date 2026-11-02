@@ -1,9 +1,25 @@
-lbl main:
-wr r0, 9
+lbl printten:
 
-wr r1, rr
-add r1, rr
+wr r0, 9
+wr r1, 10
 syscall
+endl
+
+
+
+lbl printsix:
+
+wr r0, 9
+wr r1, 6
+syscall
+endl
+
+lbl main:
+
+call printten
+call printsix
 
 wr r0, 0
 syscall
+
+endl

@@ -1,6 +1,6 @@
 # ASMBI
 
-**Assembly By an Idiot** is a small assembly-like emulator written in C++. It provides sixteen 32-bit registers, a read-to-generate random-value register, 65,536 words of 16-bit memory, console and bitwise syscalls, a memory-mapped instruction counter, and an optional Raylib display with keyboard input.
+**Assembly By an Idiot** is a small assembly-like emulator written in C++. It provides sixteen 32-bit registers, a read-to-generate random-value register, 65,536 words of 16-bit memory, console and bitwise syscalls, function calls, symbolic memory-address constants, a memory-mapped instruction counter, and an optional Raylib display with keyboard input.
 
 This document is the detailed reference for building and using the emulator and for writing `.asmbi` programs. The shorter [README](./README.md) provides the project overview.
 
@@ -137,9 +137,40 @@ wr r3, 0b11111111
 
 All literal forms must fit in an unsigned 32-bit value (`0` through `4294967295`). Hexadecimal digits may use either case; the prefixes are `0x` and `0b`. Negative literals are not supported. Arithmetic results are unsigned and wrap modulo 2^32.
 
+The following predefined constants can be used in place of their numeric address:
+
+| Constant | Address |
+| --- | --- |
+| `DISP_ADDR` | `0xBFFE` |
+| `CLOCK_ADDR` | `0x0000` |
+| `BG_ADDR` | `0xBFFD` |
+| `INPUT_ADDR` | `0x0001` |
+
+For example, `wr r2, INPUT_ADDR` loads the keyboard input address into `r2`.
+
 ### Labels and entry point
 
-Labels use `lbl name:` and can be used as destinations for `goto` and conditional branches. They must be unique. Execution begins at the required `main` label, not necessarily at the first line of the source file. Instructions before `lbl main:` are not executed unless reached by a branch.
+Labels use `lbl name:` and can be used as destinations for jumps, branches, and calls. They must be unique. Execution begins at the required `main` label, not necessarily at the first line of the source file. Instructions before `lbl main:` are not executed unless reached by a branch or call.
+
+`call name` invokes the labeled routine and saves a return address. End a routine
+with `endl` to return to the instruction after the call. Conditional calls
+(`ceq`, `cneq`, `clt`, `clte`, `cgt`, and `cgte`) use the same comparisons and
+operand layout as their corresponding conditional branches, but call the label
+only when the condition is true. When `endl` is reached with no active call, it
+acts as a no-op.
+
+```asm
+lbl main:
+wr r1, 5
+call print_value
+wr r0, 0
+syscall
+
+lbl print_value:
+wr r0, 9
+syscall
+endl
+```
 
 Label names are case-sensitive. Do not use a reserved mnemonic, a register spelling, or a decimal number as a label name. In particular, names beginning with lowercase `r` are parsed as register tokens and cannot be used as labels.
 
@@ -192,12 +223,20 @@ All operands in the instruction table are required. For `wr`, arithmetic, and `s
 | `mod` | `mod register, value` | Integer modulo (`%`) the destination register by the value. The divisor must be nonzero. |
 | `lbl` | `lbl name:` | Defines a unique branch target. Labels do not execute as instructions. |
 | `goto` | `goto name` | Jumps unconditionally to a label. |
+| `call` | `call name` | Calls a label and saves the return address for `endl`. |
 | `geq` | `geq left, right, name` | Jumps when `left` equals `right`. |
 | `gneq` | `gneq left, right, name` | Jumps when `left` does not equal `right`. |
 | `glt` | `glt left, right, name` | Jumps when `left` is less than `right`. |
 | `glte` | `glte left, right, name` | Jumps when `left` is less than or equal to `right`. |
 | `ggt` | `ggt left, right, name` | Jumps when `left` is greater than `right`. |
 | `ggte` | `ggte left, right, name` | Jumps when `left` is greater than or equal to `right`. |
+| `ceq` | `ceq left, right, name` | Calls when `left` equals `right`. |
+| `cneq` | `cneq left, right, name` | Calls when `left` does not equal `right`. |
+| `clt` | `clt left, right, name` | Calls when `left` is less than `right`. |
+| `clte` | `clte left, right, name` | Calls when `left` is less than or equal to `right`. |
+| `cgt` | `cgt left, right, name` | Calls when `left` is greater than `right`. |
+| `cgte` | `cgte left, right, name` | Calls when `left` is greater than or equal to `right`. |
+| `endl` | `endl` | Returns to the saved call site, or acts as a no-op when no call is active. |
 | `slp` | `slp milliseconds` | Sleeps for the unsigned millisecond value, supplied as a literal or register. |
 | `syscall` | `syscall` | Performs the operation selected by `r0`. |
 | `DRAW` | `DRAW` | With `/D`, reads framebuffer memory, updates the texture, and draws it in a Raylib frame. Without `/D`, it is ignored. |
@@ -233,8 +272,8 @@ The print syscalls flush output immediately and do not append a newline. Add a n
 
 Shift counts must be between 0 and 31 inclusive. A larger count is reported as an error and stops the program. Any syscall number outside `0`-`10` is also an error. Arithmetic instructions (`add`, `sub`, `mult`, and `div`) are language instructions, not syscall codes.
 
-`mod` is a language instruction, not a syscall. Its divisor is not checked by
-the emulator; do not use zero as the divisor.
+`mod` is a language instruction, not a syscall. Its divisor must be nonzero;
+division by zero is reported as an error and stops execution.
 
 ## Memory and MMIO
 

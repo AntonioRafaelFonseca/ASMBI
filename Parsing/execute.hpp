@@ -130,7 +130,7 @@ inline bool execute(const char* filepath, chip& destChip, bool display, bool deb
 {
     std::vector<token> tokens = tokenize(filepath, debugMode, logMode);
 
-
+    
     if (display)
     {
         imgBuff.width = 128;
@@ -156,6 +156,7 @@ inline bool execute(const char* filepath, chip& destChip, bool display, bool deb
     pc = findLabel("main", 0);
     bool executionSucceeded = true;
     
+    std::stack<unsigned long long> callStack;
     while (pc < tokens.size())
     {
         destChip.mem.at(0)++;
@@ -202,7 +203,6 @@ inline bool execute(const char* filepath, chip& destChip, bool display, bool deb
             current.type == GOTO_LT ||
             current.type == GOTO_LT_EQ)
         {
-
             if (pc + 3 >= tokens.size())
                 break;
 
@@ -231,6 +231,65 @@ inline bool execute(const char* filepath, chip& destChip, bool display, bool deb
 
             if (condition)
                 pc = current.value;
+            else
+                pc += 4;
+        }
+        else if (current.type == END_LABEL)
+        {
+            if (callStack.empty())
+            {
+                pc++;
+            }
+            else
+            {
+                pc = callStack.top();
+                callStack.pop();
+            }
+        }
+        else if (current.type == CALL)
+        {
+            callStack.push(pc+1);
+            pc = current.value;
+        }
+        else if (
+            current.type == CALL_EQ ||
+            current.type == CALL_NOT_EQ ||
+            current.type == CALL_GT ||
+            current.type == CALL_GT_EQ ||
+            current.type == CALL_LT ||
+            current.type == CALL_LT_EQ)
+        {
+            if (pc + 3 >= tokens.size())
+                break;
+
+            bool condition = false;
+
+            word val1 = GetTokenValue(tokens.at(pc + 1), destChip);
+            word val2 = GetTokenValue(tokens.at(pc + 3), destChip);
+
+            if (current.type == CALL_EQ)
+                condition = (val1 == val2);
+
+            else if (current.type == CALL_NOT_EQ)
+                condition = (val1 != val2);
+
+            else if (current.type == CALL_GT)
+                condition = (val1 > val2);
+
+            else if (current.type == CALL_GT_EQ)
+                condition = (val1 >= val2);
+
+            else if (current.type == CALL_LT)
+                condition = (val1 < val2);
+
+            else if (current.type == CALL_LT_EQ)
+                condition = (val1 <= val2);
+
+            if (condition)
+            {
+                callStack.push(pc+4);
+                pc = current.value;
+            }
             else
                 pc += 4;
         }
@@ -272,7 +331,15 @@ inline bool execute(const char* filepath, chip& destChip, bool display, bool deb
             else if (current.type == MULT)
                 destChip.regs.at(regIndex) *= val;
             else if (current.type == MOD)
-                destChip.regs.at(regIndex) %= val;
+                {
+                    if(val != 0) destChip.regs.at(regIndex) %= val;
+                    else
+                    {
+                        std::cerr << "\n[ERROR] Division by zero\n";
+                        executionSucceeded = false;
+                        break;
+                    }
+                }
             else if (current.type == DIV)
             {
                 if (val != 0)

@@ -116,5 +116,10 @@ inline std::string readsimplifyCode(const char* filePath)
   replaceStr(dest, "/", "");
   replaceStr(dest, "\\", "");
   replaceStr(dest, "#", "");
+
+  replaceStr(dest, "DISP_ADDR", "0xbffe");
+  replaceStr(dest, "CLOCK_ADDR", "0x0");
+  replaceStr(dest, "BG_ADDR", "0xbffd");
+  replaceStr(dest, "INPUT_ADDR", "0x01");
   return dest;
 }
