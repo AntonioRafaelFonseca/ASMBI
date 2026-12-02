@@ -258,19 +258,21 @@ To issue a syscall, place its number in `r0`, set its input arguments, then exec
 | ---: | --- | --- | --- |
 | `0` | `CEASE_PROGRAM` | None | Stops execution cleanly. |
 | `1` | `SAVE_MEMORY` | `r1` = value, `r2` = address | Writes the low 16 bits of `r1` to memory at `r2`. |
-| `2` | `READ_MEMORY` | `r2` = address | Reads the memory word at `r2` into `r1`. |
-| `3` | `AND` | `r2`, `r3` | Stores `r2 & r3` in `r1`. |
-| `4` | `OR` | `r2`, `r3` | Stores `r2 \| r3` in `r1`. |
-| `5` | `XOR` | `r2`, `r3` | Stores `r2 ^ r3` in `r1`. |
-| `6` | `NOT` | `r2` | Stores the 32-bit bitwise complement of `r2` in `r1`. |
-| `7` | `SHIFT_L` | `r2` = value, `r3` = shift count | Stores `r2` shifted left by the count in `r3` in `r1`. |
-| `8` | `SHIFT_R` | `r2` = value, `r3` = shift count | Stores `r2` shifted right by the count in `r3` in `r1`. |
-| `9` | `PRINT_INT` | `r1` = value | Prints the unsigned integer value. |
-| `10` | `PRINT_CHAR` | `r1` = value | Prints the low byte of `r1` as a character. |
+| `2` | `WRITE_TILE` | `r1` = top-left framebuffer address, `r2`-`r5` = 64 tile bits, `r6` = set-pixel color | Draws an 8 x 8 tile. Reads `r2` through `r5` in order, most-significant bit first; each row occupies 8 consecutive pixels, and framebuffer rows are 128 words apart. Set bits write the low 16 bits of `r6`; clear bits leave existing memory unchanged. |
+| `3` | `READ_MEMORY` | `r2` = address | Reads the memory word at `r2` into `r1`. |
+| `4` | `MEMSET` | `r1` = start address, `r2` = exclusive end address, `r3` = value | Fills memory from `r1` up to but not including `r2` with the low 16 bits of `r3`. |
+| `5` | `AND` | `r2`, `r3` | Stores `r2 & r3` in `r1`. |
+| `6` | `OR` | `r2`, `r3` | Stores `r2 \| r3` in `r1`. |
+| `7` | `XOR` | `r2`, `r3` | Stores `r2 ^ r3` in `r1`. |
+| `8` | `NOT` | `r2` | Stores the 32-bit bitwise complement of `r2` in `r1`. |
+| `9` | `SHIFT_L` | `r2` = value, `r3` = shift count | Stores `r2` shifted left by the count in `r3` in `r1`. |
+| `10` | `SHIFT_R` | `r2` = value, `r3` = shift count | Stores `r2` shifted right by the count in `r3` in `r1`. |
+| `11` | `PRINT_INT` | `r1` = value | Prints the unsigned integer value. |
+| `12` | `PRINT_CHAR` | `r1` = value | Prints the low byte of `r1` as a character. |
 
 The print syscalls flush output immediately and do not append a newline. Add a newline explicitly with `PRINT_CHAR` and the newline byte (`10`) if desired.
 
-Shift counts must be between 0 and 31 inclusive. A larger count is reported as an error and stops the program. Any syscall number outside `0`-`10` is also an error. Arithmetic instructions (`add`, `sub`, `mult`, and `div`) are language instructions, not syscall codes.
+Shift counts must be between 0 and 31 inclusive. A larger count is reported as an error and stops the program. Any syscall number outside `0`-`12` is also an error. Arithmetic instructions (`add`, `sub`, `mult`, and `div`) are language instructions, not syscall codes.
 
 `mod` is a language instruction, not a syscall. Its divisor must be nonzero;
 division by zero is reported as an error and stops execution.
@@ -292,6 +294,13 @@ Memory consists of 65,536 addressable words, each 16 bits wide. Memory is zero-i
 
 Use `SAVE_MEMORY` and `READ_MEMORY` to write and read words. `SAVE_MEMORY` truncates a register value to its low 16 bits. `READ_MEMORY` zero-extends the 16-bit word into the 32-bit destination register.
 
+### `MEMSET`
+
+`MEMSET` fills the half-open memory range `[r1, r2)` with the low 16 bits of
+`r3`. The end address is excluded, so `r1 = 10` and `r2 = 13` fill addresses
+10, 11, and 12. The syscall returns an error if `r1` is greater than `r2` or
+`r2` exceeds the 65,536-word memory size.
+
 ## Display, DRAW, and UPDATE
 
 Pass `/D` to initialize the display. The window represents 128 x 64 pixels at 4x scale; the target frame rate is 60 FPS. Each pixel is stored as a 16-bit RGB565 color word:
@@ -307,6 +316,22 @@ The pixel at `(x, y)` is stored at:
 ```
 
 The visible framebuffer therefore occupies `0xBFFE` through `0xDFFD`. Coordinates start at `(0, 0)` in the top-left corner.
+
+### `WRITE_TILE`
+
+`WRITE_TILE` draws an 8 × 8, one-bit bitmap at the address in `r1`. The bitmap
+is packed into four 16-bit chunks in `r2` through `r5`. Bits are consumed
+most-significant first, with pixels ordered left-to-right and top-to-bottom:
+the first bit of `r2` is the top-left pixel, and the final bit of `r5` is the
+bottom-right pixel. Each tile row advances 128 memory words to match the
+framebuffer row stride. A set bit writes the low 16 bits of `r6`; a clear bit
+does not modify that memory location. The syscall reports an error if any
+address it would write falls outside memory.
+
+For example, the top two rows of an 8 × 8 tile can be packed in `r2` as
+`0b1111111111000011`: the first byte is the top row and the second byte is
+the next row. Set `r6` to the desired RGB565 color before issuing the syscall.
+Use `DRAW` afterward to display the changed framebuffer.
 
 ### `DRAW`
 

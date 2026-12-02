@@ -107,6 +107,14 @@ inline std::string readsimplifyCode(const char* filePath)
     else
       dest.append(1, c);
   }
+  replaceStr(dest, "0 0", "00");
+  replaceStr(dest, "0 1", "01");
+  replaceStr(dest, "1 0", "10");
+  replaceStr(dest, "1 1", "11");
+
+  replaceStr(dest, "0b 0", "0b0");
+  replaceStr(dest, "0b 1", "0b0");
+
   replaceStr(dest, "  ", "\n");
   replaceStr(dest, " ", "\n");
   replaceStr(dest, "\t", "\n");

@@ -1,5 +1,6 @@
 #include <iostream>
 #include <cstdlib>
+#include <bits/stdc++.h>
 #include "chip.h"
 
 word& REGISTERS::at(int i)
@@ -48,6 +49,44 @@ SYSCALL_RESULT chip::syscall()
     halfword value = readReg(r1); // reads only the 2 ls bytes from the r1 reg
     word addr = readReg(r2);
     this->mem.at(addr) = value;
+    break;
+  }
+  case WRITE_TILE:
+  {
+    const size_t baseAddr = readReg(r1);
+    constexpr size_t tileWidth = 8;
+    constexpr size_t tileHeight = 8;
+    constexpr size_t screenWidth = 128;
+    constexpr size_t lastPixelOffset =
+        (tileHeight - 1) * screenWidth + (tileWidth - 1);
+    if (baseAddr > this->mem.addrs.size() - lastPixelOffset - 1)
+      return SYSCALL_RESULT::ERROR;
+
+    const halfword color = static_cast<halfword>(readReg(r6));
+    constexpr halfword background = 0xff00;
+
+    for (size_t pixel = 0; pixel < tileWidth * tileHeight; ++pixel)
+    {
+      const auto dataReg = static_cast<REGISTER_INDEX>(
+          static_cast<int>(r2) + static_cast<int>(pixel / 16));
+      const word bits = readReg(dataReg);
+      const size_t bitIndex = 15 - (pixel % 16);
+      const bool isSet = ((bits >> bitIndex) & 1u) != 0;
+      const size_t pixelAddr = baseAddr + (pixel / tileWidth) * screenWidth + (pixel % tileWidth);
+      if(isSet) this->mem.at(static_cast<word>(pixelAddr)) = color;
+    }
+    break;
+  }
+  case MEMSET:
+  {
+    word addr = readReg(r1);
+    word endaddr = readReg(r2);
+    if (addr > endaddr || endaddr > this->mem.addrs.size())
+      return SYSCALL_RESULT::ERROR;
+
+    const halfword value = static_cast<halfword>(readReg(r3));
+    for (word i = addr; i < endaddr; ++i)
+      this->mem.at(i) = value;
     break;
   }
   case READ_MEMORY:

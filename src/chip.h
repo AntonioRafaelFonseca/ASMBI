@@ -70,7 +70,11 @@ enum OP_CODES
   CEASE_PROGRAM,
 
   SAVE_MEMORY,
+  WRITE_TILE,
+
   READ_MEMORY,
+
+  MEMSET,
 
   AND,
   OR,

@@ -1,0 +1,25 @@
+lbl main:
+
+wr r0, 2
+wr r1, 130
+mult r1, 10
+add r1, DISP_ADDR
+
+wr r2, 0b0110011010011001
+wr r3, 0b1000000110000001
+wr r4, 0b0100001000100100
+wr r5, 0b0001100000000000
+
+wr r6, 0xffff
+
+syscall
+
+
+DRAW
+
+lbl upd:
+
+UPDATE
+goto upd
+endl
+endl
