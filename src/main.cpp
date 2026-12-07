@@ -19,7 +19,6 @@ int main(int argc, char** argv)
   const char* programPath = nullptr;
   bool displayFlag        = false;
   bool debugMode          = false;
-  bool logMode            = false;
 
   for (int i = 1; i < argc; ++i)
   {
@@ -28,9 +27,6 @@ int main(int argc, char** argv)
       displayFlag = true;
     else if (argument == "/debug"){
       debugMode = true;
-    }
-    else if (argument == "/log"){
-      logMode = true;
     }
     else if (!argument.empty() &&
              (argument[0] == '/' || argument[0] == '-'))
@@ -59,11 +55,8 @@ int main(int argc, char** argv)
   }
 
   chip c;
-  if(logMode) std::cout << "================================================================================\n"
-            << "Compiling & Executing file: " << programPath
-            << "\n==============================================================================\n\n";
 
-  SetTraceLogLevel((debugMode && logMode) ? 0 : 5);
+  SetTraceLogLevel(debugMode ? 0 : 5);
   if (displayFlag)
   {
     InitWindow(128 * DISPLAY_SCALE, 64 * DISPLAY_SCALE, "ASMBI Display");
@@ -76,7 +69,7 @@ int main(int argc, char** argv)
   }
 
   const bool executionSucceeded =
-      execute(programPath, c, displayFlag, debugMode, logMode);
+      execute(programPath, c, displayFlag, debugMode);
 
   if (displayFlag)
     CloseWindow();

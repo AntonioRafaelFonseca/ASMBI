@@ -1,7 +1,6 @@
 #pragma once
 
 #include "parse.hpp"
-#include <cstdlib>
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -48,7 +47,8 @@ enum TOKEN_TYPE
 
     DISPLAY_DRAW,
     DISPLAY_UPDATE,
-
+    
+    DEFENITION,
 
     SLEEP
 };
@@ -163,9 +163,8 @@ inline token getToken(const std::string& s)
         exit(1);
     }
 
-    if(s == "lbl") return {LABEL, 0};
-    else if(s == "endl") return {END_LABEL, 0};
-
+    if(s == "lbl")          return {LABEL, 0};
+    else if(s == "endl")    return {END_LABEL, 0};
     else if(s == "goto")    return {GOTO, 0};
     else if(s == "geq")     return {GOTO_EQ, 0};
     else if(s == "gneq")    return {GOTO_NOT_EQ, 0};
@@ -173,7 +172,6 @@ inline token getToken(const std::string& s)
     else if(s == "glte")    return {GOTO_LT_EQ, 0};
     else if(s == "ggt")     return {GOTO_GT, 0};
     else if(s == "ggte")    return {GOTO_GT_EQ, 0};
-
     else if(s == "call")    return {CALL, 0};
     else if(s == "ceq")     return {CALL_EQ, 0};
     else if(s == "cneq")    return {CALL_NOT_EQ, 0};
@@ -181,20 +179,16 @@ inline token getToken(const std::string& s)
     else if(s == "clte")    return {CALL_LT_EQ, 0};
     else if(s == "cgt")     return {CALL_GT, 0};
     else if(s == "cgte")    return {CALL_GT_EQ, 0};
-
     else if(s == "wr")      return {WRITE_REG, 0};
     else if(s == "syscall") return {SYSCALL, 0};
-
     else if(s == "add")     return {ADD, 0};
     else if(s == "sub")     return {SUB, 0};
     else if(s == "mult")    return {MULT, 0};
     else if(s == "div")     return {DIV, 0};
-
     else if(s == "mod")     return {MOD, 0};
-
     else if(s == "slp")     return {SLEEP, 0};
-    else if(s == "DRAW")     return {DISPLAY_DRAW, 0};
-    else if(s == "UPDATE")     return {DISPLAY_UPDATE, 0};
+    else if(s == "DRAW")    return {DISPLAY_DRAW, 0};
+    else if(s == "UPDATE")  return {DISPLAY_UPDATE, 0};
     else if(s == ":")       return {COLON, 0};
     else if(s == ",")       return {COMMA, 0};
     else if(s[0] == 'r' && s.length() == 2) return {REGISTER, getReg(s)};
@@ -204,43 +198,55 @@ inline token getToken(const std::string& s)
         "0123456789"
         ) ==
         std::string::npos)    return {INT_LITERAL, 0};
-    else return {LABEL_NAME, 0};
+    else
+    {
+        for(unsigned int i=0;i<substitutions.size();i++)
+        {
+            substitution& S = substitutions.at(i);
+            if(S.name==s)
+            {
+                return {DEFENITION, i};
+            }
+        }
+        return {LABEL_NAME, 0};
+    }
 }
+
 
 inline std::vector<std::string> getArrayString(const std::string& s)
 {
+    substitutions.clear();
+
     std::vector<std::string> outVec;
     std::stringstream ss(s);
     std::string line;
 
     while (std::getline(ss, line))
     {
-        if (!line.empty()) {
-            std::string lineA = line.c_str();
+        if (!line.empty())
+        {
+            std::string lineA = line;
 
-            if (line.size() >= 2 &&
-                line[0] == '0' &&
-                (line[1] == 'x'))
+            if (line.size() >= 2 && line[0] == '0')
             {
-                lineA = std::to_string(parseInteger(line.substr(2), 16));
-            }
-            else if (line.size() >= 2 &&
-                    line[0] == '0' &&
-                    (line[1] == 'b'))
-            {
-                lineA = std::to_string(parseInteger(line.substr(2), 2));
+                if (line[1] == 'b')
+                    lineA = std::to_string(parseInteger(line.substr(2), 2));
+                else if (line[1] == 'x')
+                    lineA = std::to_string(parseInteger(line.substr(2), 16));
             }
 
             outVec.push_back(lineA);
         }
     }
+
     return outVec;
 }
 
-inline std::vector<token> tokenize(const char* filepath, bool debugMode, bool logMode)
+inline std::vector<token> tokenize(const char* filepath, bool debugMode)
 {
     std::vector<token> outVec;
     std::vector<std::string> sourceVec;
+
     const auto appendToken = [&outVec, &sourceVec](const token& value, const std::string& source)
     {
         outVec.push_back(value);
@@ -250,6 +256,12 @@ inline std::vector<token> tokenize(const char* filepath, bool debugMode, bool lo
     std::string str = readsimplifyCode(filepath);
     std::vector<std::string> inVec = getArrayString(str);
 
+    if(debugMode)
+    {
+        std::cout << "======CODE======\n";
+        for (size_t i = 0; i < inVec.size(); i++){std::cout << "[" << i << "] {" << inVec[i] << "}\n";}
+        std::cout << "================\n";
+    }
     GlobalLabels.clear();
     {
         size_t simulated_pc = 0;

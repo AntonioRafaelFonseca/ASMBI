@@ -13,6 +13,18 @@
 
 namespace fs = std::filesystem;
 
+struct substitution
+{
+  std::string name;
+  std::string value;
+};
+
+std::vector<substitution> substitutions;
+std::string defFilepath="";
+/*
+DEF (NAME)(TARGET)
+*/
+
 struct LBL
 {
   std::string name;
@@ -52,82 +64,143 @@ inline std::string replaceStr(std::string& c, const std::string a, const std::st
   return c;
 }
 
+
+inline std::string readFile(const char* filePath)
+{
+    try
+    {
+        std::filesystem::path path(filePath);
+
+        if (path.is_relative())
+            path = std::filesystem::current_path() / path;
+
+        std::ifstream file(path, std::ios::binary);
+
+        if (!file.is_open())
+        {
+            std::cerr << "\n[ERROR] Could not open: "
+                      << path.string() << '\n';
+            return "";
+        }
+
+        return std::string(
+            std::istreambuf_iterator<char>(file),
+            std::istreambuf_iterator<char>()
+        );
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "\n[ERROR] " << e.what() << '\n';
+        return "";
+    }
+}
+
+void parseSubstitutions(std::string_view defs) {
+  
+  std::size_t pos = 0;
+
+  while (pos < defs.size()) {
+      std::size_t open1 = defs.find('(', pos);
+      if (open1 == std::string_view::npos) break;
+
+      std::size_t close1 = defs.find(')', open1 + 1);
+      if (close1 == std::string_view::npos) break;
+
+      std::size_t open2 = defs.find('(', close1 + 1);
+      if (open2 == std::string_view::npos) break;
+
+      std::size_t close2 = defs.find(')', open2 + 1);
+      if (close2 == std::string_view::npos) break;
+
+      std::string key(defs.substr(open1 + 1, close1 - (open1 + 1)));
+      std::string value(defs.substr(open2 + 1, close2 - (open2 + 1)));
+
+      substitutions.push_back({std::move(key), std::move(value)});
+
+      pos = close2 + 1;
+  }
+}
+
+
 inline std::string readsimplifyCode(const char* filePath)
 {
-  
-  std::ifstream file;
-  std::string CfilePath = "";
+    namespace fs = std::filesystem;
 
-  fs::path cwd = fs::current_path();
+    // Get absolute source path
+    fs::path sourcePath = fs::absolute(filePath);
 
-  if(fs::path(filePath).is_absolute())
-  {
-    CfilePath = filePath;
-  }
-  else
-  {
-    CfilePath = cwd.string() + "/" + filePath;
-  }
+    std::string dest = readFile(sourcePath.string().c_str());
 
-  file.open(CfilePath);
-  if(!file.is_open())
-  {
-    std::cerr << "\n[->] Could not open file: " << CfilePath;
-    exit(1);
-  }
-  std::string dest = "";
-  char c;
-  bool lineComment = false;
-  bool blockComment = false;
-  while (file.get(c))
-  {
-    if (lineComment)
+    if (dest.empty())
     {
-      if (c == '\n')
-      {
-        lineComment = false;
-        dest.append(1, c);
-      }
-      continue;
+        std::cerr << "[ERROR] Source file is empty\n";
+        exit(1);
     }
 
-    if (blockComment)
+    // Extract DEF file path from first line
+    size_t newline = dest.find('\n');
+
+    if (newline == std::string::npos)
     {
-      if (c == '\\')
-        blockComment = false;
-      else if (c == '\n')
-        dest.append(1, c);
-      continue;
+        std::cerr << "[ERROR] Missing DEF file path\n";
+        exit(1);
     }
 
-    if (c == '#')
-      lineComment = true;
-    else if (c == '/')
-      blockComment = true;
-    else
-      dest.append(1, c);
-  }
-  replaceStr(dest, "0 0", "00");
-  replaceStr(dest, "0 1", "01");
-  replaceStr(dest, "1 0", "10");
-  replaceStr(dest, "1 1", "11");
+    defFilepath = dest.substr(0, newline);
 
-  replaceStr(dest, "0b 0", "0b0");
-  replaceStr(dest, "0b 1", "0b0");
+    // Remove Windows CR if present
+    if (!defFilepath.empty() &&
+        defFilepath.back() == '\r')
+    {
+        defFilepath.pop_back();
+    }
 
-  replaceStr(dest, "  ", "\n");
-  replaceStr(dest, " ", "\n");
-  replaceStr(dest, "\t", "\n");
-  replaceStr(dest, ":", "\n:");
-  replaceStr(dest, ",", "\n,");
-  replaceStr(dest, "\n\n", "\n");
-  replaceStr(dest, "/", "");
-  replaceStr(dest, "\\", "");
-  replaceStr(dest, "#", "");
+    // Resolve DEF path relative to source file
+    fs::path defsPath(defFilepath);
 
-  replaceStr(dest, "DISP_ADDR", "0xbffe");
-  replaceStr(dest, "CLOCK_ADDR", "0x0");
-  replaceStr(dest, "BG_ADDR", "0xbffd");
-  replaceStr(dest, "INPUT_ADDR", "0x01");
-  return dest;
+    if (defsPath.is_relative())
+        defsPath = sourcePath.parent_path() / defsPath;
+
+    // Read definitions
+    std::string defs = readFile(defsPath.string().c_str());
+
+    if (defs.empty())
+    {
+        std::cerr << "[ERROR] Could not read DEF file: "
+                  << defsPath.string() << '\n';
+        exit(1);
+    }
+
+    parseSubstitutions(defs);
+
+    // Remove DEF path header from source
+    dest.erase(0, newline + 1);
+    // Apply substitutions
+    for (auto& sub : substitutions)
+    {
+        replaceStr(dest, sub.name, sub.value);
+    }
+    
+    // Binary formatting
+    replaceStr(dest, "0 0", "00");
+    replaceStr(dest, "0 1", "01");
+    replaceStr(dest, "1 0", "10");
+    replaceStr(dest, "1 1", "11");
+    replaceStr(dest, "0b 0", "0b0");
+    replaceStr(dest, "0b 1", "0b1");
+
+    // Formatting
+    replaceStr(dest, "  ", "\n");
+    replaceStr(dest, " ", "\n");
+    replaceStr(dest, "\t", "\n");
+    replaceStr(dest, ":", "\n:");
+    replaceStr(dest, ",", "\n,");
+    replaceStr(dest, "\n\n", "\n");
+    // Constants
+    replaceStr(dest, "DISP_ADDR", "0xbffe");
+    replaceStr(dest, "CLOCK_ADDR", "0x0");
+    replaceStr(dest, "BG_ADDR", "0xbffd");
+    replaceStr(dest, "INPUT_ADDR", "0x01");
+
+    return dest;
 }

@@ -85,7 +85,7 @@ inline int updateDisp(bool debugMode)
     EndDrawing();
     return WindowShouldClose();
 }
-inline int drawDisplay(bool display, chip& destChip, bool debugMode, bool logMode)
+inline int drawDisplay(bool display, chip& destChip, bool debugMode)
 {
         if (WindowShouldClose())
         {
@@ -126,9 +126,9 @@ inline int drawDisplay(bool display, chip& destChip, bool debugMode, bool logMod
     return 0;
 }
 
-inline bool execute(const char* filepath, chip& destChip, bool display, bool debugMode, bool logMode)
+inline bool execute(const char* filepath, chip& destChip, bool display, bool debugMode)
 {
-    std::vector<token> tokens = tokenize(filepath, debugMode, logMode);
+    std::vector<token> tokens = tokenize(filepath, debugMode);
 
     
     if (display)
@@ -167,7 +167,7 @@ inline bool execute(const char* filepath, chip& destChip, bool display, bool deb
         {
             if (current.type == DISPLAY_DRAW)
             {
-                if (drawDisplay(display, destChip, debugMode, logMode) == 1) break;
+                if (drawDisplay(display, destChip, debugMode) == 1) break;
             }
             else if (current.type == DISPLAY_UPDATE)
             {
