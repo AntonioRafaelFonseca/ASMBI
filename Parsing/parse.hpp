@@ -122,6 +122,81 @@ void parseSubstitutions(std::string_view defs) {
 }
 
 
+inline std::string removeComments(const std::string& source)
+{
+    std::string result;
+    result.reserve(source.size());
+
+    enum State
+    {
+        NORMAL,
+        SINGLE_LINE,
+        MULTI_LINE,
+        HASH_LINE
+    };
+
+    State state = NORMAL;
+
+    for (size_t i = 0; i < source.size(); i++)
+    {
+        char c = source[i];
+        char next = (i + 1 < source.size()) ? source[i + 1] : '\0';
+
+        if (state == NORMAL)
+        {
+            if (c == '/' && next == '/')
+            {
+                state = SINGLE_LINE;
+                i++;
+            }
+            else if (c == '#')
+            {
+                state = HASH_LINE;
+            }
+            else if (c == '/' && next == '*')
+            {
+                state = MULTI_LINE;
+                i++;
+            }
+            else
+            {
+                result += c;
+            }
+        }
+        else if (state == SINGLE_LINE)
+        {
+            if (c == '\n')
+            {
+                result += '\n';
+                state = NORMAL;
+            }
+        }
+        else if (state == HASH_LINE)
+        {
+            if (c == '\n')
+            {
+                result += '\n';
+                state = NORMAL;
+            }
+        }
+        else if (state == MULTI_LINE)
+        {
+            if (c == '*' && next == '/')
+            {
+                state = NORMAL;
+                i++;
+            }
+            else if (c == '\n')
+            {
+                result += '\n';
+            }
+        }
+    }
+
+    return result;
+}
+
+
 inline std::string readsimplifyCode(const char* filePath)
 {
     namespace fs = std::filesystem;
@@ -130,7 +205,7 @@ inline std::string readsimplifyCode(const char* filePath)
     fs::path sourcePath = fs::absolute(filePath);
 
     std::string dest = readFile(sourcePath.string().c_str());
-
+    dest = removeComments(dest);
     if (dest.empty())
     {
         std::cerr << "[ERROR] Source file is empty\n";
@@ -147,6 +222,8 @@ inline std::string readsimplifyCode(const char* filePath)
     }
 
     defFilepath = dest.substr(0, newline);
+
+    defFilepath = removeComments(defFilepath);
 
     // Remove Windows CR if present
     if (!defFilepath.empty() &&
@@ -180,7 +257,7 @@ inline std::string readsimplifyCode(const char* filePath)
     {
         replaceStr(dest, sub.name, sub.value);
     }
-    
+
     // Binary formatting
     replaceStr(dest, "0 0", "00");
     replaceStr(dest, "0 1", "01");

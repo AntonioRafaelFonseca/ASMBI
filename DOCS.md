@@ -41,31 +41,27 @@ g++ .\src\chip.cpp .\src\main.cpp -o main.exe `
 
 ## Run the emulator
 
-The program accepts exactly one assembly source path and the optional `/D`, `/debug` and `/log` switches. Switches can appear before or after the path:
+The program accepts exactly one assembly source path and the optional `/D`
+and `/debug` switches. Switches can appear before or after the path:
 
 ```powershell
+# Run without a display or debug output
 .\main.exe .\main.asmbi
-```
-_Runs the program with out any logs, display or debug features_
-```powershell
-.\main.exe .\main.asmbi /D
-```
-_Runs the program with out any logs or debug features but with an integrated display_
-```powershell
-.\main.exe .\main.asmbi /D /debug /logs
-```
-_Runs the program with debug features and display_
 
-```powershell
-.\main.exe .\main.asmbi /debug /log
+# Run with an integrated display
+.\main.exe .\main.asmbi /D
+
+# Run with debug features and display
+.\main.exe .\main.asmbi /D /debug
+
+# Run with debug features only
+.\main.exe .\main.asmbi /debug
 ```
-_Runs the program only with debug features_
 
 | Option | Effect |
 | --- | --- |
 | `/D` | Initializes the Raylib window at 128 x 64 pixels, displayed at 4x scale and targeted at 60 FPS. |
 | `/debug` | Prints the compiled token stream and label addresses before execution, and enables Raylib trace logging. |
-| `/logs` | Enables every log not originated from asmbi file including raylib and debug logs if enabled. |
 
 An omitted source path, unknown option, or second source path is rejected with usage information and exit status `2`. Runtime and source errors return a nonzero status. A successful halt or normal completion returns status `0`.
 
@@ -89,10 +85,40 @@ occur during that pause.
 either order, before or after the single source path. `/D` initializes the
 window and enables `DRAW`/`UPDATE`; without it, those instructions are
 no-ops. `/debug` prints label positions and the token stream before execution
-and enables Raylib trace logging. The `asmbi.cmd` launcher always appends
-`/debug`. Closing the display window stops the execution loop.
+and enables Raylib trace logging. Closing the display window stops the
+execution loop.
 
 ## Assembly source format
+
+### DEF file header
+
+The first line of every `.asmbi` source file is the path to a DEF file:
+
+```text
+examples/demo.def
+lbl main:
+wr r1, DISP_ADDR
+...
+```
+
+The parser removes the header line before processing the source. Relative DEF
+paths are resolved from the directory containing the `.asmbi` file. Absolute
+paths are also accepted.
+
+A DEF file contains substitution pairs in this format:
+
+```text
+(NAME)(TARGET)
+(DISP_ADDR)(0xbffe)
+(CLOCK_ADDR)(0x0)
+(BG_ADDR)(0xbffd)
+(INPUT_ADDR)(0x01)
+```
+
+Each occurrence of `NAME` in the source is replaced with `TARGET` after the
+source is read. Substitution names are case-sensitive. The built-in address
+constants `DISP_ADDR`, `CLOCK_ADDR`, `BG_ADDR`, and `INPUT_ADDR` are also
+recognized by the parser even when no matching substitution is present.
 
 ### Instructions and separators
 
@@ -108,22 +134,23 @@ Spaces, tabs, and line breaks separate tokens. Mnemonics are case-sensitive: ord
 
 ### Comments
 
-- `#` starts a single-line comment, ending at the next newline.
-- `/` starts a block comment, and `\` ends it.
+- `//` starts a single-line comment, ending at the next newline.
+- `/*` starts a block comment, and `*/` ends it.
+- `#` is used for line comments by the example programs.
 
 Example:
 
 ```asm
-# Set up the program
 lbl main:
+// Set up the program
 wr r1, 1
 
-/ This text is ignored
-  until the closing backslash \
+/* This text is ignored
+   until this closing marker */
 syscall
 ```
 
-The slash and backslash delimiters are comment syntax, not division operators.
+Comment markers are lexical syntax, not division or bitwise operators.
 
 ### Integer literals
 
