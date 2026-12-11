@@ -224,7 +224,7 @@ inline std::string readsimplifyCode(const char* filePath)
     defFilepath = dest.substr(0, newline);
 
     defFilepath = removeComments(defFilepath);
-
+    if(defFilepath != "NULL"){
     // Remove Windows CR if present
     if (!defFilepath.empty() &&
         defFilepath.back() == '\r')
@@ -249,7 +249,6 @@ inline std::string readsimplifyCode(const char* filePath)
     }
 
     parseSubstitutions(defs);
-
     // Remove DEF path header from source
     dest.erase(0, newline + 1);
     // Apply substitutions
@@ -257,7 +256,8 @@ inline std::string readsimplifyCode(const char* filePath)
     {
         replaceStr(dest, sub.name, sub.value);
     }
-
+    }
+    else {replaceStr(dest, "NULL", "");};
     // Binary formatting
     replaceStr(dest, "0 0", "00");
     replaceStr(dest, "0 1", "01");

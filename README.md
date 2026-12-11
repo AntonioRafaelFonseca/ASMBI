@@ -40,6 +40,26 @@ write that color; clear bits leave the existing framebuffer pixels unchanged.
 `MEMSET` fills the half-open address range `[r1, r2)` with the low 16 bits of
 `r3`.
 
+Syscall numbers are selected through `r0`. `SAVE_MEMORY` is syscall `1`, while
+`PRINT_INT` is syscall `11`. This example stores `1562` at address `10`, reads
+it back, and prints `1562`:
+
+```asm
+lbl main:
+wr r0, 1
+wr r1, 1562
+wr r2, 10
+syscall
+wr r0, 11
+wr r1, [10]
+syscall
+wr r0, 0
+syscall
+```
+
+Print syscalls do not add a newline or separator, so consecutive outputs are
+concatenated.
+
 ## Quick start
 
 Requirements: Python and C++ tooling, plus a Raylib installation. Build on

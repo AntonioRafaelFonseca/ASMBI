@@ -30,8 +30,10 @@ inline word GetTokenValue(const token& t, chip& c)
 {
     if (t.type == INT_LITERAL)
         return t.value;
-    if (t.type == REGISTER)
+    else if (t.type == REGISTER)
         return c.readReg(static_cast<REGISTER_INDEX>(t.value));
+    else if (t.type == MEMORY_LOC)
+        return c.mem.at(t.value);
     return 0;
 }
 inline const std::vector<int> keys = {

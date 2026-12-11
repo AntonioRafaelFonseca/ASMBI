@@ -41,6 +41,7 @@ enum TOKEN_TYPE
 
     INT_LITERAL,
     REGISTER,
+    MEMORY_LOC,
 
     COMMA,
     COLON,
@@ -90,12 +91,13 @@ inline std::string GetTokenTypeSTR(TOKEN_TYPE t)
     case INT_LITERAL:  return "INTEGER LITERAL";
     case REGISTER:     return "REGISTER";
 
+    case MEMORY_LOC:     return "MEM";
+
     case COMMA:        return "COMMA";
     case COLON:        return "COLON";
     case SLEEP:        return "SLEEP";
     case DISPLAY_DRAW:       return "DISPLAY DRAW";
     case DISPLAY_UPDATE:       return "DISPLAY UPDATE";
-
 
     default:           return "UNKNOWN TOKEN";
     }
@@ -198,6 +200,7 @@ inline token getToken(const std::string& s)
         "0123456789"
         ) ==
         std::string::npos)    return {INT_LITERAL, 0};
+    else if(s.at(0) == '[' && s.at(s.size()-1) == ']') return {MEMORY_LOC, (unsigned int)std::stoi(s.substr(1, s.size()-2))};
     else
     {
         for(unsigned int i=0;i<substitutions.size();i++)
@@ -208,7 +211,7 @@ inline token getToken(const std::string& s)
                 return {DEFENITION, i};
             }
         }
-        return {LABEL_NAME, 0};
+        return {LABEL_NAME, 0}; // idk if this is necessasry but i ain't touching it
     }
 }
 
@@ -456,8 +459,7 @@ inline std::vector<token> tokenize(const char* filepath, bool debugMode)
             if (i + 3 >= inVec.size() ||
                 getToken(inVec[i + 1]).type != REGISTER ||
                 getToken(inVec[i + 2]).type != COMMA ||
-                (getToken(inVec[i + 3]).type != REGISTER &&
-                 getToken(inVec[i + 3]).type != INT_LITERAL))
+                (getToken(inVec[i + 3]).type != REGISTER && getToken(inVec[i + 3]).type != INT_LITERAL && getToken(inVec[i + 3]).type != MEMORY_LOC))
             {
                 std::cerr << "\n[ERROR] Invalid "
                           << GetTokenTypeSTR(t.type)
@@ -489,6 +491,11 @@ inline std::vector<token> tokenize(const char* filepath, bool debugMode)
                 duration.value = parseInteger(inVec[i + 1], 10);
             appendToken(duration, inVec[i + 1]);
             i++;
+        }
+        else if(t.type == MEMORY_LOC)
+        {
+            appendToken(t, word); // also belive this is not needed but just to be shure
+            std::cout << t.value;
         }
         else if (t.type == INT_LITERAL || t.type == REGISTER ||
                  t.type == LABEL_NAME || t.type == COMMA || t.type == COLON)

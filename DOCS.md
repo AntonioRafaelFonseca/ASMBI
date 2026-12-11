@@ -194,7 +194,7 @@ wr r0, 0
 syscall
 
 lbl print_value:
-wr r0, 9
+wr r0, 11
 syscall
 endl
 ```
@@ -298,6 +298,26 @@ To issue a syscall, place its number in `r0`, set its input arguments, then exec
 | `12` | `PRINT_CHAR` | `r1` = value | Prints the low byte of `r1` as a character. |
 
 The print syscalls flush output immediately and do not append a newline. Add a newline explicitly with `PRINT_CHAR` and the newline byte (`10`) if desired.
+
+`SAVE_MEMORY` (`1`) and `PRINT_INT` (`11`) are separate syscalls. For example,
+this stores `1562` at address `10`, then reads and prints that value:
+
+```asm
+lbl main:
+wr r0, 1
+wr r1, 1562
+wr r2, 10
+syscall
+wr r0, 11
+wr r1, [10]
+syscall
+wr r0, 0
+syscall
+```
+
+The output is `1562`. Using syscall `11` for the store would print the value in
+`r1` instead and leave address `10` unchanged. Since print syscalls add no
+separator or newline, consecutive printed values appear concatenated.
 
 Shift counts must be between 0 and 31 inclusive. A larger count is reported as an error and stops the program. Any syscall number outside `0`-`12` is also an error. Arithmetic instructions (`add`, `sub`, `mult`, and `div`) are language instructions, not syscall codes.
 
@@ -418,7 +438,7 @@ lbl main:
 wr r1, 5
 wr r2, 7
 add r1, r2
-wr r0, 9
+wr r0, 11
 syscall
 wr r0, 0
 syscall
@@ -457,7 +477,7 @@ geq r1, 5, finished
 goto loop
 
 lbl finished:
-wr r0, 9
+wr r0, 11
 syscall
 wr r0, 0
 syscall
