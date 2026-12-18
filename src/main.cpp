@@ -57,6 +57,7 @@ int main(int argc, char** argv)
   chip c;
 
   SetTraceLogLevel(debugMode ? 0 : 5);
+  InitAudioDevice();
   if (displayFlag)
   {
     InitWindow(128 * DISPLAY_SCALE, 64 * DISPLAY_SCALE, "ASMBI Display");
@@ -73,5 +74,6 @@ int main(int argc, char** argv)
 
   if (displayFlag)
     CloseWindow();
+  CloseAudioDevice();
   return executionSucceeded ? 0 : 1;
 }

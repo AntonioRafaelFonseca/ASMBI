@@ -15,6 +15,7 @@ maps names to source text using `(NAME)(VALUE)` entries:
 (CLOCK_ADDR)(0x0)
 (BG_ADDR)(0xbffd)
 (INPUT_ADDR)(0x01)
+(SOUND_ADDR)(0x02)
 ```
 
 DEF paths may be absolute or relative to the `.asmbi` source file. The source
@@ -29,7 +30,8 @@ syscall
 ```
 
 The optional Raylib display provides a 128 × 64 RGB565 framebuffer and basic
-keyboard input.
+keyboard input. Memory-mapped sound is available at `SOUND_ADDR` (`0x0002`):
+write a frequency in Hz there, or write `0` to silence it.
 
 The syscall interface includes memory access and fill (`SAVE_MEMORY`,
 `READ_MEMORY`, and `MEMSET`), bitwise and shift operations, console output, and

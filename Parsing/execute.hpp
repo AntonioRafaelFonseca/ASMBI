@@ -8,9 +8,37 @@
 #include "tokenize.hpp"
 #include "../src/chip.h"
 
+#define SAMPLE_RATE 44100
 #define DISPLAY_SCALE 4
 
 inline unsigned long long pc = 0;
+inline unsigned long long freq = 0;
+inline float sineIdx = 0.0f;
+
+void AudioInputCallback(void *buffer, unsigned int frames) {
+    float *d = (float *)buffer;
+    float incr = freq / (float)SAMPLE_RATE;
+    float v;
+    for (unsigned int i = 0; i < frames; i++) {
+        if (freq == 0)
+        {
+            d[i] = 0.0f;
+            continue;
+        }
+        v = sinf(2.0f * PI * sineIdx);
+        if(v<=0) d[i] = -1;
+        else d[i] = 1;
+        sineIdx += incr;
+        if (sineIdx >= 1.0f) sineIdx -= 1.0f;
+    }
+}
+
+inline AudioStream stream;
+
+inline void PlayAudio()
+{
+    PlayAudioStream(stream);
+}
 
 inline Color GetColorFrom16Bit(halfword h)
 {
@@ -131,8 +159,9 @@ inline int drawDisplay(bool display, chip& destChip, bool debugMode)
 inline bool execute(const char* filepath, chip& destChip, bool display, bool debugMode)
 {
     std::vector<token> tokens = tokenize(filepath, debugMode);
-
-    
+    stream = LoadAudioStream(SAMPLE_RATE, 32, 1);
+    SetAudioStreamCallback(stream, AudioInputCallback);
+    PlayAudio();
     if (display)
     {
         imgBuff.width = 128;
@@ -175,6 +204,10 @@ inline bool execute(const char* filepath, chip& destChip, bool display, bool deb
             {
                 if (updateDisp(debugMode) == 1) break;
             }
+            }
+        if(destChip.mem.addrs[2] != 0)
+        {
+            freq = destChip.mem.addrs[2];
         }
         if (current.type == SLEEP)
         {
@@ -367,5 +400,6 @@ inline bool execute(const char* filepath, chip& destChip, bool display, bool deb
         UnloadTexture(txtureBuff);
         UnloadImage(imgBuff);
     }
+    UnloadAudioStream(stream);
     return executionSucceeded;
 }

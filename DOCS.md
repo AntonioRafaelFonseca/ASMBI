@@ -1,6 +1,6 @@
 # ASMBI
 
-**Assembly By an Idiot** is a small assembly-like emulator written in C++. It provides sixteen 32-bit registers, a read-to-generate random-value register, 65,536 words of 16-bit memory, console and bitwise syscalls, function calls, symbolic memory-address constants, a memory-mapped instruction counter, and an optional Raylib display with keyboard input.
+**Assembly By an Idiot** is a small assembly-like emulator written in C++. It provides sixteen 32-bit registers, a read-to-generate random-value register, 65,536 words of 16-bit memory, console and bitwise syscalls, function calls, symbolic memory-address constants, memory-mapped instruction counter and sound, and an optional Raylib display with keyboard input.
 
 This document is the detailed reference for building and using the emulator and for writing `.asmbi` programs. The shorter [README](./README.md) provides the project overview.
 
@@ -113,12 +113,13 @@ A DEF file contains substitution pairs in this format:
 (CLOCK_ADDR)(0x0)
 (BG_ADDR)(0xbffd)
 (INPUT_ADDR)(0x01)
+(SOUND_ADDR)(0x02)
 ```
 
 Each occurrence of `NAME` in the source is replaced with `TARGET` after the
 source is read. Substitution names are case-sensitive. The built-in address
-constants `DISP_ADDR`, `CLOCK_ADDR`, `BG_ADDR`, and `INPUT_ADDR` are also
-recognized by the parser even when no matching substitution is present.
+constants `DISP_ADDR`, `CLOCK_ADDR`, `BG_ADDR`, `INPUT_ADDR`, and `SOUND_ADDR`
+are also recognized by the parser even when no matching substitution is present.
 
 ### Instructions and separators
 
@@ -172,6 +173,7 @@ The following predefined constants can be used in place of their numeric address
 | `CLOCK_ADDR` | `0x0000` |
 | `BG_ADDR` | `0xBFFD` |
 | `INPUT_ADDR` | `0x0001` |
+| `SOUND_ADDR` | `0x0002` |
 
 For example, `wr r2, INPUT_ADDR` loads the keyboard input address into `r2`.
 
@@ -332,7 +334,8 @@ Memory consists of 65,536 addressable words, each 16 bits wide. Memory is zero-i
 | --- | --- | --- |
 | `0x0000` | Instruction counter | Increments once for each executed instruction and wraps as a 16-bit value. |
 | `0x0001` | Key input | Updated by keyboard polling during execution; see [Keyboard input](#keyboard-input). |
-| `0x0002`-`0xBFFC` | General memory | Available for program data. |
+| `0x0002` | Sound frequency | 16-bit square-wave frequency in Hz; `0` silences output. |
+| `0x0003`-`0xBFFC` | General memory | Available for program data. |
 | `0xBFFD` | Display background color | RGB565 background value used when `rc` is nonzero. |
 | `0xBFFE`-`0xDFFD` | Visible framebuffer | 8,192 words, one for each pixel in the 128 x 64 display. |
 | `0xDFFE`-`0xFFFF` | General memory | Valid ordinary memory, not scanned by the renderer. |
@@ -340,6 +343,30 @@ Memory consists of 65,536 addressable words, each 16 bits wide. Memory is zero-i
 
 
 Use `SAVE_MEMORY` and `READ_MEMORY` to write and read words. `SAVE_MEMORY` truncates a register value to its low 16 bits. `READ_MEMORY` zero-extends the 16-bit word into the 32-bit destination register.
+
+### Square-wave sound
+
+Writing a frequency in Hz to memory address `0x0002` starts or changes the square-wave tone. `SOUND_ADDR` is its predefined symbolic name. Writing `0` silences the tone. The emulator produces sound at the 44.1 kHz audio sample rate, and the frequency may be changed while execution continues. Audio does not require `/D`; it is initialized for normal and display runs.
+
+```asm
+lbl main:
+wr r1, 440
+wr r0, 1
+wr r2, SOUND_ADDR
+syscall
+
+slp 1000
+
+wr r1, 0
+wr r0, 1
+wr r2, SOUND_ADDR
+syscall
+
+wr r0, 0
+syscall
+```
+
+This example plays 440 Hz for one second, writes zero to silence it, and exits.
 
 ### `MEMSET`
 

@@ -1,17 +1,21 @@
 NULL
 
 lbl main:
-
-
+wr r1, 440
+lbl loop:
+UPDATE
 wr r0, 1
-wr r1, 1562
-wr r2, 10
+wr r2, SOUND_ADDR
+syscall
+slp 1000
+add r1, 37
+glt r1, 880, loop
+wr r1, 0
+wr r0, 1
+wr r2, SOUND_ADDR
 syscall
 
-wr r0, 11
-wr r1, [10]
-syscall
-
+endl
 
 wr r0, 0
 syscall

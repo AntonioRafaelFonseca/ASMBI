@@ -4,3 +4,4 @@ getAll.py
 
 *.env
 *.cmd
+*.vscodeExtent

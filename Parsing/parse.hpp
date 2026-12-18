@@ -278,6 +278,7 @@ inline std::string readsimplifyCode(const char* filePath)
     replaceStr(dest, "CLOCK_ADDR", "0x0");
     replaceStr(dest, "BG_ADDR", "0xbffd");
     replaceStr(dest, "INPUT_ADDR", "0x01");
+    replaceStr(dest, "SOUND_ADDR", "0x02");
 
     return dest;
 }
